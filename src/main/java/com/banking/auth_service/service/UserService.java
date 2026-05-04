@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.banking.auth_service.dto.AuthResponse;
 import com.banking.auth_service.dto.LoginRequest;
 import com.banking.auth_service.dto.RegisterRequest;
 import com.banking.auth_service.entity.User;
@@ -12,6 +13,7 @@ import com.banking.auth_service.exception.InvalidPasswordException;
 import com.banking.auth_service.exception.InvalidRoleException;
 import com.banking.auth_service.exception.UserAlreadyExistsException;
 import com.banking.auth_service.exception.UserNotFoundException;
+import com.banking.auth_service.jwt.JwtUtil;
 import com.banking.auth_service.repository.UserRepository;
 
 import jakarta.transaction.Transactional;
@@ -24,6 +26,10 @@ public class UserService {
 	
 	@Autowired
 	private PasswordEncoder encoder;
+	
+	@Autowired
+	private JwtUtil jwtUtil;
+	
 
 	@Transactional
 	public String register(RegisterRequest request) {
@@ -60,11 +66,29 @@ public class UserService {
 		if(!encoder.matches(request.getPassword(),user.getPassword())) {
 			throw new InvalidPasswordException("incorrect creditials for Username: "+user.getUserName());
 		}
-		
+	
 		return "Login successful! Welcome " + user.getUserName()
         + " Role: " + user.getRole();
 	}
 
+	public AuthResponse loginjwt(LoginRequest loginRequest) {
+		
+		if(loginRequest.getUserName()==null || loginRequest.getUserName().isEmpty()) {
+			throw new UserNotFoundException("Username not found with: "+loginRequest.getUserName());
+		}
+		
+		User user=repository.findByUserName(loginRequest.getUserName()).orElseThrow(()->
+		new UserNotFoundException("Username not found with: "+loginRequest.getUserName()));
+		
+		if(!encoder.matches(loginRequest.getPassword(),user.getPassword())) {
+			throw new InvalidPasswordException("incorrect creditials for Username: "+user.getUserName());
+		}
+	
+		String token=jwtUtil.generateToken(user.getUserName(), 
+				user.getRole().toString());
+		return new AuthResponse(token,user.getUserName(),user.getRole().toString());
+		
+	}
 	
 	
 
